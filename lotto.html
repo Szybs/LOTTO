@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LottoDrop - LOTTOrba Menu</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* --- STYL LOTTO --- */
+        :root {
+            --lotto-yellow: #FDB913;
+            --lotto-blue: #0047BB;
+            --lotto-dark: #1F2937;
+        }
+
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #F3F4F6;
+            color: #1F2937;
+        }
+
+        /* Branding Lotto */
+        .bg-lotto-yellow { background-color: var(--lotto-yellow); }
+        .bg-lotto-blue { background-color: var(--lotto-blue); }
+        .text-lotto-blue { color: var(--lotto-blue); }
+        .text-lotto-yellow { color: var(--lotto-yellow); }
+        .border-lotto-blue { border-color: var(--lotto-blue); }
+
+        /* Animacje */
+        @keyframes wiggle { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+        .animate-wiggle { animation: wiggle 0.2s infinite; }
+        
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-slideUp { animation: slideUp 0.4s ease-out; }
+
+        @keyframes coinDrop { 0% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-30px); } }
+        .animate-coin { animation: coinDrop 0.8s ease-out forwards; pointer-events: none; }
+
+        /* Karty */
+        .card-shadow { box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); }
+        .card-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05); }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #E5E7EB; }
+        ::-webkit-scrollbar-thumb { background: #9CA3AF; border-radius: 4px; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-hidden">
+
+    <header class="bg-lotto-yellow shadow-md p-3 flex items-center justify-between sticky top-0 z-50">
+        <div class="flex items-center gap-3">
+            <div onclick="goHome()" class="cursor-pointer bg-lotto-blue text-white font-black italic px-3 py-1 text-xl tracking-tighter transform skew-x-[-10deg] shadow-sm">
+                LOTTO
+            </div>
+            
+            <div id="wallet-badge" class="hidden flex items-center gap-1 bg-white px-3 py-1 rounded-full border border-gray-200 shadow-sm">
+                <span class="text-gray-500 text-xs font-bold uppercase">Portfel:</span>
+                <span id="header-wallet" class="text-lotto-blue font-mono font-bold text-sm">0.00 zł</span>
+            </div>
+        </div>
+        
+        <div class="flex items-center gap-4 text-sm">
+            <button id="back-home-btn" onclick="goHome()" class="hidden text-lotto-blue font-bold text-xs hover:underline flex items-center gap-1">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                STRONA GŁÓWNA
+            </button>
+            <div id="header-capsule-btn" onclick="setView('opening')" class="hidden cursor-pointer bg-lotto-blue text-white px-3 py-1 rounded-full font-bold text-xs animate-pulse hover:scale-105 transition-transform shadow-lg">
+                🎁 <span id="header-capsule-count">0</span> DO OTWARCIA
+            </div>
+        </div>
+    </header>
+
+    <div id="notification-area" class="absolute top-20 left-1/2 transform -translate-x-1/2 z-50 pointer-events-none w-full max-w-sm flex flex-col items-center gap-2"></div>
+
+    <main id="app-content" class="flex-grow relative w-full max-w-5xl mx-auto overflow-hidden flex flex-col bg-gray-50">
+        </main>
+
+    <nav id="app-nav" class="hidden bg-white border-t border-gray-200 p-2 flex justify-center gap-12 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
+        <button onclick="setView('game')" id="nav-game" class="px-6 py-2 rounded-lg flex flex-col items-center gap-1 text-gray-400 hover:text-lotto-blue transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+            <span class="text-[10px] uppercase font-bold">Gra</span>
+        </button>
+        <button onclick="setView('inventory')" id="nav-inventory" class="px-6 py-2 rounded-lg flex flex-col items-center gap-1 text-gray-400 hover:text-lotto-blue transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+            <span class="text-[10px] uppercase font-bold">LOTTOrba</span>
+        </button>
+    </nav>
+
+    <script>
+        // --- KONFIGURACJA (PLIKI LOKALNE) ---
+        const ASSETS = {
+            CAPSULE: "kula.png", 
+            COMMON_IMG: "n1.jpg",
+            RARE_IMG: "n2.jpg",
+            EPIC_IMG: "n3.jpg",
+        };
+
+        const EXTRA_TICKET_PRICE = 5.00;
+        const SWAP_PRICE = 10.00;
+
+        const RARITY_STYLES = {
+            COMMON: { 
+                id: 'common', label: 'Common', textColor: 'text-gray-500',
+                frameClass: 'border border-gray-300 bg-white',
+                labelClass: 'bg-gray-200 text-gray-600', priceMin: 0.50, priceMax: 5.00
+            },
+            RARE: { 
+                id: 'rare', label: 'Rare', textColor: 'text-blue-600',
+                frameClass: 'border border-blue-300 bg-blue-50 shadow-sm',
+                labelClass: 'bg-blue-600 text-white', priceMin: 25.00, priceMax: 150.00
+            },
+            EPIC: { 
+                id: 'epic', label: 'Epic', textColor: 'text-purple-600',
+                frameClass: 'border border-purple-400 bg-purple-50 shadow-md',
+                labelClass: 'bg-purple-600 text-white', priceMin: 800.00, priceMax: 5000.00
+            }
+        };
+
+        const ITEM_DATABASE = [
+            { id: 1, name: 'Sad Pepe', type: 'common', image: ASSETS.COMMON_IMG },
+            { id: 2, name: 'Smug Pepe', type: 'rare', image: ASSETS.RARE_IMG },
+            { id: 3, name: 'Pepe Wizard', type: 'epic', image: ASSETS.EPIC_IMG },
+        ];
+
+        // --- STAN APLIKACJI ---
+        const state = {
+            view: 'home', // 'home', 'game', 'inventory', 'opening', 'market'
+            ticketsOwned: 1, 
+            wallet: 50.00, 
+            inventory: [],
+            pendingCapsules: 0,
+            marketItem: null,
+            lotto: {
+                selectedIndices: [], 
+                winningNumbers: [],
+                gridNumbers: [],
+                generatedWinCount: 0,
+                isRevealed: false,
+                isAwaitingFreeNumber: false,
+                hasSwappedFree: false
+            },
+            capsulePhase: 'closed'
+        };
+
+        // --- AKTUALIZACJA UI ---
+        function updateUI() {
+            document.getElementById('header-wallet').innerText = state.wallet.toFixed(2) + " zł";
+            
+            const headerCapsuleBtn = document.getElementById('header-capsule-btn');
+            const headerCapsuleCount = document.getElementById('header-capsule-count');
+            const walletBadge = document.getElementById('wallet-badge');
+            const appNav = document.getElementById('app-nav');
+            const backHomeBtn = document.getElementById('back-home-btn');
+            
+            // Logika wyświetlania elementów nawigacyjnych
+            if (state.view === 'home') {
+                walletBadge.classList.add('hidden');
+                appNav.classList.add('hidden');
+                backHomeBtn.classList.add('hidden');
+            } else {
+                walletBadge.classList.remove('hidden');
+                appNav.classList.remove('hidden');
+                backHomeBtn.classList.remove('hidden');
+            }
+
+            if (state.pendingCapsules > 0) {
+                headerCapsuleBtn.classList.remove('hidden');
+                headerCapsuleCount.textContent = state.pendingCapsules;
+            } else {
+                headerCapsuleBtn.classList.add('hidden');
+            }
+
+            // Podświetlenie nawigacji dolnej
+            const navGame = document.getElementById('nav-game');
+            const navInventory = document.getElementById('nav-inventory');
+            navGame.className = `px-6 py-2 rounded-lg flex flex-col items-center gap-1 transition-colors ${state.view === 'game' ? 'text-lotto-blue bg-blue-50' : 'text-gray-400 hover:text-gray-600'}`;
+            navInventory.className = `px-6 py-2 rounded-lg flex flex-col items-center gap-1 transition-colors ${state.view === 'inventory' ? 'text-lotto-blue bg-blue-50' : 'text-gray-400 hover:text-gray-600'}`;
+
+            const content = document.getElementById('app-content');
+            content.innerHTML = ''; 
+
+            if (state.view === 'home') renderHome(content);
+            else if (state.view === 'game') renderGame(content);
+            else if (state.view === 'opening') renderOpening(content);
+            else if (state.view === 'inventory') renderInventory(content);
+            else if (state.view === 'market') renderMarket(content);
+        }
+
+        // --- WIDOK: STRONA GŁÓWNA ---
+        function renderHome(container) {
+            container.innerHTML = `
+                <div class="h-full w-full overflow-y-auto bg-gray-100 flex flex-col items-center p-4 gap-6 animate-slideUp pb-12">
+                    
+                    <div class="w-full max-w-2xl bg-lotto-blue rounded-xl shadow-lg p-6 text-white flex flex-col items-center relative overflow-hidden group hover:shadow-xl transition-shadow cursor-default">
+                        <div class="absolute -right-5 -bottom-5 opacity-20 text-9xl font-black italic">9</div>
+                        <div class="absolute -left-5 -top-5 opacity-20 text-9xl font-black italic">42</div>
+                        
+                        <div class="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mb-4 backdrop-blur-sm">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+                        </div>
+                        <h2 class="text-3xl font-black uppercase tracking-tight italic">Maszyna Losująca</h2>
+                        <p class="opacity-80 mt-2 text-center text-sm">Klasyczne losowania. Kumulacje. Emocje.<br>(Ta sekcja jest tylko wizualna)</p>
+                    </div>
+
+                    <div class="w-full max-w-2xl bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200">
+                        <div class="bg-lotto-yellow p-4 flex items-center gap-3 relative overflow-hidden">
+                            <div class="w-10 h-10 bg-black/10 rounded-full flex items-center justify-center text-lotto-blue">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22c4.97 0 9-4.03 9-9 0-4.97-9-13-9-13S3 8.03 3 13c0 4.97 4.03 9 9 9z"/></svg>
+                            </div>
+                            <div>
+                                <h3 class="text-2xl font-black text-lotto-blue italic tracking-tighter">LottoDrop</h3>
+                                <p class="text-xs font-bold text-lotto-blue opacity-70 uppercase">Wybierz kategorię dropu</p>
+                            </div>
+                            <div class="absolute right-4 top-1/2 -translate-y-1/2">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0047BB" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                            </div>
+                        </div>
+
+                        <div class="p-6 grid grid-cols-2 gap-4 bg-white">
+                            <button onclick="enterProgram()" class="col-span-2 md:col-span-1 bg-blue-50 border-2 border-lotto-blue rounded-xl p-4 flex items-center gap-4 hover:bg-blue-100 transition-colors group text-left shadow-sm">
+                                <div class="w-12 h-12 bg-white rounded-lg flex items-center justify-center text-2xl shadow-sm border border-blue-100 group-hover:scale-110 transition-transform">
+                                    😂
+                                </div>
+                                <div>
+                                    <div class="font-black text-lotto-blue text-lg">MEMY</div>
+                                    <div class="text-xs text-gray-500 font-medium">Zagraj i wygraj unikalne nagrody!</div>
+                                    <div class="text-[10px] mt-1 bg-green-100 text-green-700 px-2 py-0.5 rounded inline-block font-bold">AKTYWNE</div>
+                                </div>
+                            </button>
+
+                            ${renderInactiveCategory('Muzyka', '🎵', 'Już wkrótce')}
+                            ${renderInactiveCategory('Gry', '🎮', 'Już wkrótce')}
+                            ${renderInactiveCategory('Sztuka', '🎨', 'Już wkrótce')}
+                        </div>
+                    </div>
+
+                    <button onclick="setView('inventory')" class="w-full max-w-2xl bg-white border border-gray-200 text-gray-500 font-bold py-5 rounded-xl shadow-sm hover:bg-white hover:text-lotto-blue hover:border-lotto-blue transition-all flex items-center justify-center gap-3 group">
+                         <div class="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center group-hover:bg-blue-50 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+                         </div>
+                         <div class="text-left">
+                             <div class="text-lg text-black font-black italic">TWOJA LOTTOrba</div>
+                             <div class="text-xs font-normal">Sprawdź swoje przedmioty</div>
+                         </div>
+                    </button>
+
+                </div>
+            `;
+        }
+
+        function renderInactiveCategory(name, icon, status) {
+            return `
+                <div class="opacity-50 grayscale border border-gray-200 rounded-xl p-4 flex items-center gap-4 cursor-not-allowed bg-gray-50">
+                    <div class="w-10 h-10 bg-gray-200 rounded-lg flex items-center justify-center text-xl">
+                        ${icon}
+                    </div>
+                    <div>
+                        <div class="font-bold text-gray-700">${name}</div>
+                        <div class="text-xs text-gray-400">${status}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- WEJŚCIE DO PROGRAMU (GRA) ---
+        function enterProgram() {
+            // Jeśli użytkownik jeszcze nie grał, zaczynamy nową grę
+            if (state.lotto.gridNumbers.length === 0) {
+                startLotto();
+            } else {
+                setView('game');
+            }
+        }
+
+        function goHome() {
+            setView('home');
+        }
+
+        // --- WIDOK: GRA (Grid z liczbami) ---
+        function renderGame(container) {
+            const { selectedIndices, winningNumbers, gridNumbers, isRevealed, generatedWinCount, isAwaitingFreeNumber, hasSwappedFree } = state.lotto;
+            let gridHTML = '';
+            const freeNumberIndex = selectedIndices[0]; 
+
+            gridNumbers.forEach((numberValue, i) => {
+                const isSelected = selectedIndices.includes(i);
+                const isWinNumber = winningNumbers.includes(numberValue);
+                
+                // Style Lotto (Żółty/Niebieski)
+                let cellStyle = "bg-white border-2 border-gray-200 text-gray-600 hover:border-lotto-yellow";
+                let content = numberValue;
+                let extraHTML = ''; 
+
+                if (isRevealed) {
+                    if (isSelected && isWinNumber) {
+                        cellStyle = "bg-lotto-yellow border-lotto-yellow text-lotto-blue font-black shadow-lg animate-pulse"; 
+                        content = "WIN";
+                    } else if (isSelected && !isWinNumber) {
+                        cellStyle = "bg-gray-300 border-gray-300 text-gray-500 opacity-50"; 
+                        content = "X";
+                    } else if (!isSelected && isWinNumber) {
+                        cellStyle = "bg-green-100 border-green-200 text-green-600 font-bold"; 
+                    }
+                } else {
+                    if (isSelected) {
+                        cellStyle = "bg-lotto-blue border-lotto-blue text-white font-bold shadow-md transform scale-95";
+                        
+                        if (i === freeNumberIndex && !isAwaitingFreeNumber) {
+                             if (!hasSwappedFree) {
+                                 content = `<span class="text-[8px] absolute top-0.5 right-1 opacity-80 text-lotto-yellow font-black">DARMOWY</span>${numberValue}`;
+                                 extraHTML = `
+                                    <div onclick="event.stopPropagation(); requestSwap()" class="absolute -top-3 -right-3 z-20 cursor-pointer animate-wiggle hover:scale-110 transition-transform">
+                                        <div class="bg-lotto-yellow text-lotto-blue text-[10px] font-black px-2 py-1 rounded-full shadow-md border border-white flex items-center gap-1">
+                                            <span>🔄</span>
+                                        </div>
+                                    </div>
+                                 `;
+                             }
+                        }
+                    } else if (isAwaitingFreeNumber) {
+                         cellStyle = "bg-yellow-50 border-2 border-dashed border-lotto-yellow text-lotto-blue animate-pulse cursor-pointer";
+                    }
+                }
+                
+                gridHTML += `
+                    <div class="relative w-full aspect-square">
+                        ${extraHTML}
+                        <button onclick="handleCellClick(${i}, event)" ${isRevealed ? 'disabled' : ''} class="w-full h-full rounded-lg transition-all duration-100 flex flex-col items-center justify-center text-lg font-bold shadow-sm ${cellStyle}">
+                            ${content}
+                        </button>
+                    </div>
+                `;
+            });
+
+            // Panel zakupu
+            let buyPanel = '';
+            if (!isRevealed) {
+                const hasTicket2 = state.ticketsOwned >= 2;
+                const hasTicket3 = state.ticketsOwned >= 3;
+                
+                buyPanel = `
+                    <div class="flex gap-2 w-full max-w-md mb-4 text-xs font-bold">
+                          <div class="flex-1 bg-lotto-blue text-white rounded p-2 flex items-center justify-center shadow-sm">
+                             1. Darmowy
+                          </div>
+                          
+                          <button onclick="buyTicket(2, event)" class="flex-1 border rounded p-2 flex flex-col items-center justify-center transition-all ${hasTicket2 ? 'bg-lotto-blue text-white border-lotto-blue cursor-default' : 'bg-white border-gray-300 text-gray-400 hover:border-lotto-yellow hover:text-lotto-blue'}">
+                             ${hasTicket2 ? '2. Aktywny' : `2. Kup (+${EXTRA_TICKET_PRICE}zł)`}
+                          </button>
+
+                          <button onclick="buyTicket(3, event)" ${!hasTicket2 ? 'disabled' : ''} class="flex-1 border rounded p-2 flex flex-col items-center justify-center transition-all ${hasTicket3 ? 'bg-lotto-blue text-white border-lotto-blue cursor-default' : (hasTicket2 ? 'bg-white border-gray-300 text-gray-400 hover:border-lotto-yellow hover:text-lotto-blue' : 'bg-gray-100 border-gray-200 text-gray-300 cursor-not-allowed')}">
+                             ${hasTicket3 ? '3. Aktywny' : `3. Kup (+${EXTRA_TICKET_PRICE}zł)`}
+                          </button>
+                    </div>
+                `;
+            }
+
+            let infoHeader = isAwaitingFreeNumber 
+                ? `<p class="text-sm text-lotto-blue bg-yellow-100 px-2 py-1 rounded inline-block font-bold animate-pulse">Wybierz nową liczbę na planszy!</p>` 
+                : `<p class="text-xs text-gray-400">Wytypuj liczby, aby zdobyć kapsuły z nagrodami.</p>`;
+
+            container.innerHTML = `
+                <div class="flex flex-col items-center h-full pt-4 w-full animate-slideUp relative px-4">
+                    
+                    ${buyPanel}
+
+                    <div class="bg-white w-full max-w-md rounded-2xl p-6 relative shadow-xl border border-gray-100">
+                        <div class="flex justify-between w-full mb-4 items-end border-b border-gray-100 pb-2">
+                            <div>
+                                <h2 class="text-lg font-black text-lotto-blue italic">TWÓJ KUPON</h2>
+                                ${!isRevealed ? infoHeader : ''}
+                            </div>
+                            <div class="text-right">
+                                <div class="text-2xl font-black font-mono text-lotto-yellow">${isAwaitingFreeNumber ? selectedIndices.length - 1 : selectedIndices.length}<span class="text-gray-300 text-lg mx-1">/</span>${state.ticketsOwned}</div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-5 gap-2 mb-6">
+                            ${gridHTML}
+                        </div>
+
+                        ${!isRevealed ? 
+                            `<button onclick="checkResults()" ${(selectedIndices.length < state.ticketsOwned || isAwaitingFreeNumber) ? 'disabled' : ''} class="w-full bg-lotto-yellow hover:bg-yellow-400 disabled:bg-gray-200 disabled:text-gray-400 text-lotto-blue font-black py-4 rounded-xl shadow-md transition-all transform hover:scale-[1.02] tracking-wide uppercase text-lg">
+                                ${(isAwaitingFreeNumber) ? 'Zatwierdź zmianę' : (selectedIndices.length < state.ticketsOwned) ? 'Zaznacz wszystkie' : 'SPRAWDŹ KUPON'}
+                            </button>` : 
+                            `<div class="flex gap-3">
+                                <button onclick="startLotto()" class="flex-1 bg-gray-600 hover:bg-gray-700 text-white font-bold py-3 rounded-xl transition-colors shadow-md">Zagraj ponownie</button>
+                                ${state.pendingCapsules > 0 ? `<button onclick="setView('opening')" class="flex-1 bg-lotto-yellow hover:bg-yellow-400 text-lotto-blue font-black py-3 rounded-xl animate-pulse transition-colors shadow-lg">Otwórz Kapsuły</button>` : ''}
+                            </div>`
+                        }
+                    </div>
+
+                     ${isRevealed ? `<div class="bg-white mt-4 px-6 py-3 rounded-xl border-l-4 border-lotto-blue shadow-sm animate-slideUp text-center w-full max-w-md"><span class="font-bold text-gray-500 text-xs block mb-1">WYNIKI LOSOWANIA</span> <span class="font-mono font-bold text-lotto-blue text-lg tracking-widest">${winningNumbers.sort((a,b)=>a-b).join(' ')}</span></div>` : ''}
+
+                    <div id="confirm-modal" class="hidden absolute inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 rounded-2xl">
+                        <div class="bg-white p-6 rounded-2xl shadow-2xl max-w-xs w-full text-center transform scale-100">
+                            <div class="w-12 h-12 bg-yellow-100 text-lotto-yellow rounded-full flex items-center justify-center mx-auto mb-3 text-2xl">🔄</div>
+                            <h3 class="text-lg font-bold text-gray-800 mb-2">Wymiana liczby</h3>
+                            <p class="text-gray-500 text-sm mb-6">Koszt operacji: <span class="text-red-500 font-bold">${SWAP_PRICE} zł</span>.<br>To jednorazowa oferta dla tego kuponu.</p>
+                            <div class="flex gap-3">
+                                <button onclick="closeConfirmModal()" class="flex-1 py-2 rounded-lg font-bold text-gray-500 hover:bg-gray-100 transition-colors">Anuluj</button>
+                                <button onclick="confirmSwap()" class="flex-1 bg-lotto-blue hover:bg-blue-800 text-white py-2 rounded-lg font-bold transition-colors shadow-lg">Wymień</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- WIDOK: OTWIERANIE (Drop) ---
+        function renderOpening(container) {
+            const phase = state.capsulePhase;
+            const latestItem = state.inventory[0];
+            let contentHTML = '';
+
+            if (phase === 'item' && latestItem) {
+                // Faza pokazania przedmiotu
+                contentHTML = `
+                    <div class="flex flex-col items-center animate-slideUp w-full px-4">
+                        <h2 class="text-3xl font-black text-lotto-blue mb-2 italic uppercase">NOWY DROP!</h2>
+                        <div class="text-sm text-gray-400 mb-8 font-bold">Dodano do LOTTOrby</div>
+                        
+                        <div class="scale-125 mb-12 transform shadow-2xl rounded-lg">${renderCardHTML(latestItem, false)}</div>
+                        
+                        <div class="flex flex-col gap-3 w-full max-w-xs">
+                            ${state.pendingCapsules > 0 ? 
+                                `<button onclick="resetCapsulePhase()" class="bg-lotto-yellow text-lotto-blue px-6 py-4 rounded-xl font-black hover:bg-yellow-400 transition-colors shadow-lg uppercase tracking-wide">Otwórz kolejną (${state.pendingCapsules})</button>` : 
+                                `<button onclick="setView('inventory')" class="bg-white border-2 border-lotto-blue text-lotto-blue px-6 py-4 rounded-xl font-bold hover:bg-blue-50 transition-colors">Idź do LOTTOrby</button>`
+                            }
+                        </div>
+                    </div>
+                `;
+            } else {
+                // Faza zamkniętej kapsuły
+                contentHTML = `
+                    <div onclick="${phase === 'closed' ? 'handleCapsuleOpenSequence()' : ''}" class="cursor-pointer relative w-full h-full flex flex-col items-center justify-center">
+                        <div class="relative w-64 h-64 transition-all duration-100 ${phase === 'shaking' ? 'animate-wiggle' : 'hover:scale-105'} flex items-center justify-center">
+                            <img src="${ASSETS.CAPSULE}" alt="Kapsuła" class="w-48 h-48 object-contain drop-shadow-xl relative z-10 ${phase === 'open' ? 'opacity-0 scale-150 duration-300' : ''}">
+                        </div>
+                        
+                        ${phase === 'closed' ? `
+                            <div class="mt-8 text-center animate-pulse">
+                                <p class="text-lotto-blue font-black text-lg uppercase tracking-widest">Kliknij aby otworzyć</p>
+                                <p class="text-gray-400 text-sm">Pozostało: ${state.pendingCapsules}</p>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }
+            container.innerHTML = `<div class="flex flex-col items-center justify-center h-full bg-gray-50">${contentHTML}</div>`;
+        }
+
+        // --- RENDEROWANIE KARTY ---
+        function renderCardHTML(item, isInteractive = true, scale = 1) {
+            if (!item) return '';
+            const rarity = RARITY_STYLES[item.type.toUpperCase()];
+            const clickAction = isInteractive ? `onclick="openMarket(${item.uniqueId})"` : '';
+            const cursorClass = isInteractive ? 'cursor-pointer card-hover transition-transform duration-200' : '';
+            
+            return `
+                <div ${clickAction} class="relative group ${cursorClass} w-36 h-56 flex flex-col shrink-0 rounded-lg overflow-hidden card-shadow ${rarity.frameClass}" style="transform: scale(${scale})">
+                    <div class="text-center text-[10px] font-bold py-1 uppercase tracking-wider ${rarity.labelClass} z-10">
+                        ${rarity.label}
+                    </div>
+                    
+                    <div class="flex-grow bg-gray-100 relative overflow-hidden flex items-center justify-center">
+                        <img src="${item.image}" alt="${item.name}" class="w-full h-full object-cover">
+                    </div>
+                    
+                    <div class="bg-white p-2 text-center border-t border-gray-100">
+                        <p class="text-xs font-bold truncate text-gray-800 mb-1">${item.name}</p>
+                        <p class="text-[10px] text-gray-500 font-mono bg-gray-100 rounded px-1 inline-block">${item.price.toFixed(2)} PLN</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- WIDOK: EKWIPUNEK (LOTTOrba) ---
+        function renderInventory(container) {
+            const isEmpty = state.inventory.length === 0;
+            container.innerHTML = `
+                <div class="h-full flex flex-col bg-gray-50">
+                    <div class="p-4 bg-white shadow-sm border-b border-gray-200 flex justify-between items-center sticky top-0 z-10">
+                        <h2 class="text-xl font-black text-lotto-blue italic">LOTTOrba</h2>
+                        <span class="text-xs font-bold text-gray-500 bg-gray-100 px-2 py-1 rounded-full">${state.inventory.length} przedmiotów</span>
+                    </div>
+                    
+                    ${isEmpty ? `
+                        <div class="flex-grow flex flex-col items-center justify-center text-gray-400 p-8 text-center">
+                            <div class="text-6xl mb-4 grayscale opacity-20">👜</div>
+                            <h3 class="text-lg font-bold text-gray-600">LOTTOrba jest pusta...</h3>
+                            <p class="text-sm mb-6">Zagraj w LottoDrop aby zdobyć nagrody.</p>
+                        </div>
+                    ` : `
+                        <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 p-4 overflow-y-auto pb-20 justify-items-center">
+                            ${state.inventory.map(item => renderCardHTML(item, true)).join('')}
+                        </div>
+                    `}
+                </div>
+            `;
+        }
+
+        // --- WIDOK: MARKET (Detale) ---
+        function renderMarket(container) {
+            const item = state.marketItem;
+            if (!item) { setView('inventory'); return; }
+
+            const history = generateMarketHistory(item.price); 
+            const trend = history[6].price - history[0].price;
+            const trendPercent = ((trend / history[0].price) * 100).toFixed(2);
+            const trendColor = trend >= 0 ? 'text-green-600' : 'text-red-500';
+            const bgColor = trend >= 0 ? 'bg-green-50' : 'bg-red-50';
+
+            container.innerHTML = `
+                <div class="h-full flex flex-col overflow-y-auto pb-20 bg-gray-50">
+                    <div class="bg-white p-3 border-b border-gray-200 sticky top-0 z-10">
+                         <button onclick="setView('inventory')" class="text-gray-500 font-bold text-xs flex items-center gap-1 hover:text-lotto-blue">
+                            ← WRÓĆ DO LOTTOrby
+                        </button>
+                    </div>
+
+                    <div class="p-4 md:p-8 max-w-4xl mx-auto w-full">
+                        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden flex flex-col md:flex-row">
+                            
+                            <div class="p-6 flex flex-col items-center border-b md:border-b-0 md:border-r border-gray-100 bg-gray-50/50 min-w-[280px]">
+                                <div class="transform scale-110 shadow-xl rounded-lg mb-6">
+                                    ${renderCardHTML(item, false)}
+                                </div>
+                                
+                                <div class="w-full text-center mb-6">
+                                    <p class="text-xs text-gray-400 uppercase font-bold tracking-widest mb-1">Aktualna wycena</p>
+                                    <div class="text-3xl font-black text-gray-800 font-mono tracking-tight">${item.price.toFixed(2)} zł</div>
+                                    <div class="inline-block mt-2 px-3 py-1 rounded-full text-xs font-bold ${trendColor} ${bgColor}">
+                                        ${trend >= 0 ? '▲' : '▼'} ${trendPercent}% (7 dni)
+                                    </div>
+                                </div>
+
+                                <button onclick="sellItem(${item.uniqueId}, ${item.price})" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-xl shadow-lg transition-colors flex items-center justify-center gap-2 group">
+                                    <span>SPRZEDAJ</span>
+			            <h6>(sprzedaż zawiera x% prowizji na rzecz LOTTO)</h6>
+                                    <span class="bg-green-800/30 px-2 py-0.5 rounded text-xs group-hover:bg-green-800/50">+${item.price.toFixed(2)}</span>
+                                </button>
+                            </div>
+
+                            <div class="p-6 flex-grow flex flex-col">
+                                <h3 class="text-lg font-black text-gray-700 italic mb-4">HISTORIA CENY</h3>
+                                <div class="bg-white rounded-xl border border-gray-100 p-2 h-64 w-full mb-4 shadow-inner relative">
+                                    <canvas id="marketChart"></canvas>
+                                </div>
+                                <p class="text-xs text-gray-400 leading-relaxed">
+                                    Powyższy wykres przedstawia symulację wahań rynkowych dla przedmiotu "${item.name}". Ceny zmieniają się dynamicznie w oparciu o popularność.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            setTimeout(() => {
+                const ctx = document.getElementById('marketChart').getContext('2d');
+                new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: history.map(h => h.day),
+                        datasets: [{
+                            label: 'Cena (PLN)',
+                            data: history.map(h => h.price),
+                            borderColor: trend >= 0 ? '#10B981' : '#EF4444',
+                            backgroundColor: (context) => {
+                                const ctx = context.chart.ctx;
+                                const gradient = ctx.createLinearGradient(0, 0, 0, 200);
+                                gradient.addColorStop(0, trend >= 0 ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)');
+                                gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                                return gradient;
+                            },
+                            borderWidth: 2,
+                            tension: 0.3,
+                            fill: true,
+                            pointBackgroundColor: '#fff',
+                            pointBorderColor: trend >= 0 ? '#10B981' : '#EF4444',
+                            pointBorderWidth: 2,
+                            pointRadius: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { grid: { color: '#f3f4f6' }, ticks: { color: '#9ca3af', font: {family: 'Roboto'} } },
+                            x: { grid: { display: false }, ticks: { color: '#9ca3af', font: {family: 'Roboto'} } }
+                        }
+                    }
+                });
+            }, 50);
+        }
+
+        // --- LOGIKA BIZNESOWA ---
+
+        function openMarket(uniqueId) {
+            const item = state.inventory.find(i => i.uniqueId === uniqueId);
+            if (item) { state.marketItem = item; setView('market'); }
+        }
+
+        function sellItem(uniqueId, price) {
+            state.wallet += price;
+            state.inventory = state.inventory.filter(i => i.uniqueId !== uniqueId);
+            showNotification(`Sprzedano pomyślnie: +${price.toFixed(2)} zł`);
+            setView('inventory');
+        }
+
+        function generateMarketHistory(currentPrice) {
+            const days = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb', 'Nd'];
+            let data = [];
+            for (let i = 0; i < 7; i++) {
+                const variance = currentPrice * 0.15;
+                const randomChange = (Math.random() * variance * 2) - variance;
+                let price = currentPrice + randomChange;
+                if (i === 6) price = currentPrice;
+                data.push({ day: days[i], price: parseFloat(price.toFixed(2)) });
+            }
+            return data;
+        }
+
+        function setView(newView) {
+            state.view = newView;
+            if (newView === 'opening') state.capsulePhase = 'closed';
+            updateUI();
+        }
+
+        function startLotto() {
+            state.lotto.isRevealed = false;
+            state.ticketsOwned = 1; 
+            const winCount = Math.floor(Math.random() * (10 - 5 + 1)) + 5;
+            state.lotto.generatedWinCount = winCount;
+            const allNumbers = Array.from({ length: 25 }, (_, i) => i + 1);
+            const shuffledForWin = [...allNumbers].sort(() => 0.5 - Math.random());
+            state.lotto.winningNumbers = shuffledForWin.slice(0, winCount);
+            const shuffledForGrid = [...allNumbers].sort(() => 0.5 - Math.random());
+            state.lotto.gridNumbers = shuffledForGrid;
+            const indices = Array.from({length: 25}, (_, i) => i);
+            const randomSystemIndex = indices.sort(() => 0.5 - Math.random())[0];
+            state.lotto.selectedIndices = [randomSystemIndex];
+            state.lotto.isAwaitingFreeNumber = false; 
+            state.lotto.hasSwappedFree = false; 
+            setView('game');
+        }
+
+        function buyTicket(number, event) {
+            if (state.ticketsOwned >= number) return; 
+            if (state.wallet < EXTRA_TICKET_PRICE) {
+                showNotification(`Brak środków!`, "error");
+                return;
+            }
+            state.wallet -= EXTRA_TICKET_PRICE;
+            state.ticketsOwned = number;
+            spawnFloatingText(event.clientX, event.clientY, `-${EXTRA_TICKET_PRICE} zł`);
+            showNotification(`Dokupiono los nr ${number}.`, "info");
+            updateUI();
+        }
+
+        function requestSwap() {
+            if (state.wallet < SWAP_PRICE) {
+                showNotification(`Brak środków!`, "error");
+                return;
+            }
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        function confirmSwap() {
+            state.wallet -= SWAP_PRICE;
+            const otherTickets = state.lotto.selectedIndices.slice(1);
+            state.lotto.selectedIndices = [null, ...otherTickets]; 
+            state.lotto.isAwaitingFreeNumber = true;
+            state.lotto.hasSwappedFree = true; 
+            closeConfirmModal();
+            updateUI();
+            showNotification("Stary numer usunięty. Wybierz NOWY!", "info");
+        }
+
+        function handleCellClick(index, event) {
+            if (state.lotto.isRevealed) return;
+            const { selectedIndices, isAwaitingFreeNumber } = state.lotto;
+            const isSelected = selectedIndices.includes(index);
+
+            if (isAwaitingFreeNumber) {
+                if (isSelected) { showNotification("Ta liczba jest zajęta.", "error"); return; }
+                const others = selectedIndices.slice(1); 
+                state.lotto.selectedIndices = [index, ...others];
+                state.lotto.isAwaitingFreeNumber = false;
+                updateUI();
+                return;
+            }
+            if (isSelected) {
+                if (selectedIndices.indexOf(index) === 0) return; 
+                state.lotto.selectedIndices = selectedIndices.filter(i => i !== index);
+                updateUI();
+                return;
+            }
+            if (selectedIndices.length < state.ticketsOwned) {
+                state.lotto.selectedIndices.push(index);
+                updateUI();
+            } else {
+                showNotification("Limit losów osiągnięty.", "info");
+            }
+        }
+
+        function checkResults() {
+            state.lotto.isRevealed = true;
+            let wins = 0;
+            state.lotto.selectedIndices.filter(i => i !== null).forEach(index => {
+                const numberOnGrid = state.lotto.gridNumbers[index];
+                if (state.lotto.winningNumbers.includes(numberOnGrid)) wins++;
+            });
+            if (wins > 0) {
+                setTimeout(() => {
+                    state.pendingCapsules += wins;
+                    showNotification(`GRATULACJE! Wygrałeś ${wins} Kapsuł(y)!`);
+                    updateUI(); 
+                }, 1000);
+            }
+            updateUI();
+        }
+
+        function showNotification(msg, type="success") {
+            const notifArea = document.getElementById('notification-area');
+            const notif = document.createElement('div');
+            let color = "bg-lotto-blue";
+            if(type === "error") color = "bg-red-600";
+            if(type === "info") color = "bg-gray-600";
+
+            notif.className = `${color} text-white px-6 py-3 rounded-lg shadow-xl animate-slideUp mb-2 text-center text-sm font-bold tracking-wide`;
+            notif.textContent = msg;
+            notifArea.appendChild(notif);
+            setTimeout(() => notif.remove(), 3000);
+        }
+
+        function spawnFloatingText(x, y, text) {
+            const el = document.createElement('div');
+            el.className = "fixed text-red-500 font-bold font-mono text-xl animate-coin z-50 pointer-events-none";
+            el.style.left = x + 'px';
+            el.style.top = y + 'px';
+            el.innerText = text;
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 800);
+        }
+
+        function handleCapsuleOpenSequence() {
+            state.capsulePhase = 'shaking';
+            updateUI();
+            setTimeout(() => {
+                state.capsulePhase = 'open';
+                updateUI();
+                setTimeout(() => {
+                    executeCapsuleDrop();
+                    state.capsulePhase = 'item';
+                    updateUI();
+                }, 500);
+            }, 800);
+        }
+
+        function executeCapsuleDrop() {
+            if (state.pendingCapsules <= 0) return;
+            const rand = Math.random();
+            let type = 'common';
+            if (rand > 0.90) type = 'epic';
+            else if (rand > 0.60) type = 'rare';
+            else type = 'common';
+
+            const possibleItems = ITEM_DATABASE.filter(i => i.type === type);
+            const itemTemplate = possibleItems.length > 0 ? possibleItems[Math.floor(Math.random() * possibleItems.length)] : ITEM_DATABASE[0];
+            const rStyle = RARITY_STYLES[type.toUpperCase()];
+            const generatedPrice = (Math.random() * (rStyle.priceMax - rStyle.priceMin) + rStyle.priceMin);
+
+            state.pendingCapsules--;
+            state.inventory.unshift({ 
+                ...itemTemplate, 
+                uniqueId: Date.now(),
+                price: parseFloat(generatedPrice.toFixed(2))
+            });
+        }
+
+        function resetCapsulePhase() {
+            state.capsulePhase = 'closed';
+            updateUI();
+        }
+
+        // START
+        updateUI();
+    </script>
+</body>
+</html>
